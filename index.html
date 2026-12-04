@@ -209,38 +209,72 @@ const REPLIES = [
 
 const FALLBACK = '我在～ 这个问题我还在学习中，你可以先试试上面的推荐话题 😊';
 
-function addMsg(role) {
+const STORAGE_KEY = 'doubao-h5-messages';
+
+function loadMessages() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveMessages(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch (e) {
+  }
+}
+
+function addMsg(role, text) {
   const box = document.createElement('div');
   box.className = 'msg ' + (role === 'me' ? 'me' : 'ai');
+  let target;
   if (role === 'me') {
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
     box.appendChild(bubble);
+    target = bubble;
   } else {
     const av = document.createElement('div');
     av.className = 'avatar';
     av.innerHTML = SPARK;
-    const text = document.createElement('div');
-    text.className = 'text';
+    const textBox = document.createElement('div');
+    textBox.className = 'text';
     box.appendChild(av);
-    box.appendChild(text);
+    box.appendChild(textBox);
+    target = textBox;
   }
+  if (text) target.textContent = text;
   chat.appendChild(box);
   chat.scrollTop = chat.scrollHeight;
-  return box.lastChild;
+  return target;
 }
+
+let messages = loadMessages();
+messages.forEach(m => addMsg(m.role, m.text));
+if (messages.length) welcome.style.display = 'none';
 
 function send(raw) {
   const text = raw.trim();
   if (!text) return;
+
   welcome.style.display = 'none';
-  addMsg('me').textContent = text;
+  addMsg('me', text);
   input.value = '';
   sendBtn.classList.remove('on');
-  const box = addMsg('ai');
-  box.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>';
+
   const hit = REPLIES.find(r => text.includes(r.key));
   const full = hit ? hit.text : FALLBACK;
+
+  messages.push({ role: 'me', text });
+  messages.push({ role: 'ai', text: full });
+  saveMessages(messages);
+
+  const box = addMsg('ai');
+  box.innerHTML = '<div class="dots"><i></i><i></i><i></i></div>';
+
   setTimeout(() => {
     box.textContent = '';
     let i = 0;
@@ -274,6 +308,8 @@ document.getElementById('reset').addEventListener('click', () => {
   welcome.style.display = '';
   input.value = '';
   sendBtn.classList.remove('on');
+  messages = [];
+  saveMessages(messages);
 });
 
 document.getElementById('clock').textContent = new Date().toTimeString().slice(0, 5);
